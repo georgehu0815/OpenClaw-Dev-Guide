@@ -18,7 +18,13 @@ Gateway 是 OpenClaw 的**控制平面**，负责：
 5. **插件集成**: 加载插件，注册扩展点
 
 ### 1.2 模块结构
+## Where the schemas live
 
+- Source: `src/gateway/protocol/schema.ts`
+- Runtime validators (AJV): `src/gateway/protocol/index.ts`
+- Server handshake + method dispatch: `src/gateway/server.ts`
+- Node client: `src/gateway/client.ts`
+- Generated JSON Schema: `dist/protocol.schema.json`
 ```
 src/gateway/
 ├── server*.ts                    # 核心服务器实现
@@ -32,7 +38,7 @@ src/gateway/
 │   └── ...                       # 各方法实现
 │
 ├── protocol/                     # 协议定义
-│   ├── schema.ts                 # TypeBox Schema
+│   ├── schema.ts                 # TypeBox Schema--->
 │   └── ...                       # 帧定义
 │
 ├── client.ts                     # 客户端连接管理
@@ -225,7 +231,13 @@ export const handleCustomStatus: GatewayMethodHandler<
 Gateway 需要主动向客户端推送事件（如状态变更、消息通知）。
 
 ### 4.2 实现方式
+## Where the schemas live
 
+- Source: `src/gateway/protocol/schema.ts`
+- Runtime validators (AJV): `src/gateway/protocol/index.ts`
+- Server handshake + method dispatch: `src/gateway/server.ts`
+- Node client: `src/gateway/client.ts`
+- Generated JSON Schema: `dist/protocol.schema.json`
 #### 方式 1: 广播事件（所有客户端）
 
 ```typescript
