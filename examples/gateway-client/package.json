@@ -1,0 +1,9 @@
+{
+  "name": "@guide/gateway-client",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Gateway WebSocket client example for OpenClaw",
+  "peerDependencies": {
+    "openclaw": ">=2026.2"
+  }
+}

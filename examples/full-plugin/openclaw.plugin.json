@@ -1,0 +1,17 @@
+{
+  "id": "weather",
+  "name": "Weather Plugin",
+  "description": "Complete example: agent tool + lifecycle hook + background service + Gateway RPC.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "apiKey":    { "type": "string" },
+      "defaultCity": { "type": "string" }
+    }
+  },
+  "uiHints": {
+    "apiKey":      { "label": "Weather API Key", "sensitive": true },
+    "defaultCity": { "label": "Default City",    "placeholder": "New York" }
+  }
+}

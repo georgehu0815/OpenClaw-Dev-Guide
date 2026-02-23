@@ -1,0 +1,13 @@
+{
+  "name": "@guide/echo-channel",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Example channel plugin for OpenClaw",
+  "main": "./index.js",
+  "openclaw": {
+    "extensions": ["./index.ts"]
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.2"
+  }
+}

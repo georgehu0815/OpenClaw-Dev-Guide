@@ -1,0 +1,10 @@
+{
+  "id": "hello-tool",
+  "name": "Hello Tool",
+  "description": "Minimal example: an agent tool that greets a person by name.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

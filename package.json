@@ -1,0 +1,16 @@
+{
+  "name": "guide-openclaw",
+  "version": "1.0.0",
+  "description": "OpenClaw developer guide with working examples",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@sinclair/typebox": "^0.34.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

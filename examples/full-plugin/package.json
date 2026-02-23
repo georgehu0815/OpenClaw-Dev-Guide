@@ -1,0 +1,13 @@
+{
+  "name": "@guide/weather",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Full-featured OpenClaw plugin example: tool + hook + service + Gateway RPC",
+  "main": "./index.js",
+  "openclaw": {
+    "extensions": ["./index.ts"]
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.2"
+  }
+}

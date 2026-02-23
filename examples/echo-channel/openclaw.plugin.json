@@ -1,0 +1,20 @@
+{
+  "id": "echo-channel",
+  "name": "Echo Channel",
+  "description": "Example channel plugin: echoes every inbound message back to the sender.",
+  "channels": ["echo"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "echo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "token":   { "type": "string"  }
+        }
+      }
+    }
+  }
+}

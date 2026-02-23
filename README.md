@@ -1,373 +1,155 @@
-# OpenClaw 系统架构设计与二次开发手册
+# OpenClaw Developer Guide
 
-> **OpenClaw** - 个人 AI 助手系统  
-> 版本: 2026.1.30  
-> 最后更新: 2026-02-01
+A practical guide to using and extending [OpenClaw](https://openclaw.ai) — the self-hosted AI agent gateway.
 
----
+OpenClaw connects chat apps (WhatsApp, Telegram, Discord, iMessage, …) to AI coding agents. This guide covers how to configure it, build plugins, add channels, write agent tools, and extend the CLI.
 
-## 📚 文档目录
+## What's in this guide
 
-本文档集包含 OpenClaw 系统的完整架构设计方案和各模块的二次开发指导。
+| Document | Topic |
+|----------|-------|
+| [01-architecture.md](./01-architecture.md) | System overview, layers, wire protocol |
+| [02-gateway.md](./02-gateway.md) | Gateway startup, RPC methods, WebSocket client |
+| [03-channel.md](./03-channel.md) | Building a channel plugin |
+| [04-agent.md](./04-agent.md) | Agent config, tools, workspace |
+| [05-plugin.md](./05-plugin.md) | Full plugin development (tool + hook + service + RPC) |
+| [06-cli.md](./06-cli.md) | CLI usage and adding commands |
 
-| 序号 | 文档 | 内容概述 |
-|:---:|:---|:---|
-| 1 | [系统整体架构设计方案](./01-系统整体架构设计方案.md) | 系统分层、核心组件、数据流、接口设计、部署架构 |
-| 2 | [Gateway 模块二次开发指导手册](./02-Gateway模块二次开发指导手册.md) | WebSocket 控制平面、RPC 方法、事件系统、协议扩展 |
-| 3 | [Channel 插件开发指导手册](./03-Channel插件开发指导手册.md) | 消息通道开发、Adapter 实现、配置 Schema、测试 |
-| 4 | [Agent 工具开发指导手册](./04-Agent工具开发指导手册.md) | Agent Tool 开发、Pi RPC 集成、工具上下文、测试 |
-| 5 | [Plugin SDK 开发指导手册](./05-Plugin SDK开发指导手册.md) | 插件架构、扩展点、配置系统、发布流程 |
-| 6 | [CLI 扩展开发指导手册](./06-CLI扩展开发指导手册.md) | CLI 命令开发、交互设计、依赖注入、测试 |
+## Working examples
 
----
+Each example has a README comment explaining what it shows, standalone source code, and tests you can run.
 
-## 🏗️ 系统架构速览
+| Example | What it demonstrates |
+|---------|---------------------|
+| [examples/hello-tool/](./examples/hello-tool/) | Minimal agent tool plugin |
+| [examples/gateway-client/](./examples/gateway-client/) | Raw Gateway WebSocket protocol helpers |
+| [examples/echo-channel/](./examples/echo-channel/) | Channel plugin with config, outbound send |
+| [examples/full-plugin/](./examples/full-plugin/) | Tool + hook + service + Gateway RPC in one plugin |
 
-### 架构分层
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     客户端层 (Client Layer)                   │
-│         CLI │ WebChat │ macOS App │ iOS/Android Nodes        │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              │ WebSocket / HTTP
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│                 Gateway 控制平面层 (Control Plane)             │
-│     WS Server │ HTTP API │ Channel Mgr │ Plugin Mgr         │
-└─────────────────────────────────────────────────────────────┘
-                              │
-        ┌─────────────────────┼─────────────────────┐
-        ▼                     ▼                     ▼
-┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-│  消息通道层   │      │ Agent 运行时层 │      │   扩展插件层  │
-│   Channels   │      │    Agent     │      │   Plugins    │
-└──────────────┘      └──────────────┘      └──────────────┘
-```
-
-### 核心组件
-
-| 组件 | 路径 | 职责 |
-|:---|:---|:---|
-| **Gateway** | `src/gateway/` | WebSocket/HTTP 控制平面 |
-| **Channels** | `src/channels/`, `src/{whatsapp,telegram,...}/` | 消息通道适配器 |
-| **Agent Runtime** | `src/agents/` | Pi RPC Agent 封装 |
-| **Plugin SDK** | `src/plugin-sdk/`, `src/plugins/` | 插件系统 |
-| **CLI** | `src/cli/` | 命令行界面 |
-
----
-
-## 🚀 快速开始
-
-### 环境准备
+### Run the examples' tests
 
 ```bash
-# 1. Node.js ≥22
-node --version  # v22.12.0+
-
-# 2. pnpm
-pnpm --version  # 10.23.0+
-
-# 3. 安装依赖
-pnpm install
-
-# 4. 构建
-pnpm build
+npm install
+npm test
 ```
 
-### 启动开发
+All 42 tests pass.
+
+## Prerequisites
+
+- **Node.js >= 22**
+- **OpenClaw** installed: `npm install -g openclaw@latest`
+
+## Quick start
 
 ```bash
-# 启动 Gateway 开发模式
-pnpm gateway:dev
+# Install OpenClaw
+npm install -g openclaw@latest
 
-# 带热重载
-pnpm gateway:watch
+# Run the guided setup wizard
+openclaw onboard
 
-# 运行测试
-pnpm test
+# Start the Gateway
+openclaw gateway
 ```
 
----
+The Control UI opens at http://127.0.0.1:18789.
 
-## 📖 开发场景导航
+## Building your first plugin
 
-### 场景 1: 添加新的消息通道
-
-**目标**: 让 OpenClaw 支持一个新的消息平台
-
-**参考文档**: [03-Channel插件开发指导手册](./03-Channel插件开发指导手册.md)
-
-**关键步骤**:
-1. 创建插件目录 `extensions/my-channel/`
-2. 实现 `ChannelPlugin` 接口
-3. 配置 `openclaw.plugin.json`
-4. 注册出站/入站适配器
-5. 测试并发布
-
-### 场景 2: 添加 Agent 工具
-
-**目标**: 让 AI Agent 能够调用新的功能
-
-**参考文档**: [04-Agent工具开发指导手册](./04-Agent工具开发指导手册.md)
-
-**关键步骤**:
-1. 定义工具 Schema (TypeBox)
-2. 实现 `execute` 函数
-3. 在插件中注册或添加到内置工具
-4. 测试工具调用
-
-### 场景 3: 扩展 Gateway RPC
-
-**目标**: 添加新的 WebSocket/HTTP 接口
-
-**参考文档**: [02-Gateway模块二次开发指导手册](./02-Gateway模块二次开发指导手册.md)
-
-**关键步骤**:
-1. 定义协议 Schema
-2. 实现方法处理器
-3. 注册到 `methodHandlers`
-4. 更新类型定义
-
-### 场景 4: 开发完整插件
-
-**目标**: 创建一个包含多种扩展的插件
-
-**参考文档**: [05-Plugin SDK开发指导手册](./05-Plugin SDK开发指导手册.md)
-
-**关键步骤**:
-1. 创建插件目录和清单
-2. 实现注册函数
-3. 注册工具/通道/CLI/服务
-4. 配置 Schema 和 UI 提示
-5. 测试并发布到 npm
-
-### 场景 5: 添加 CLI 命令
-
-**目标**: 扩展命令行界面
-
-**参考文档**: [06-CLI扩展开发指导手册](./06-CLI扩展开发指导手册.md)
-
-**关键步骤**:
-1. 创建命令文件
-2. 使用 `@clack/prompts` 实现交互
-3. 注册到程序
-4. 编写测试
-
----
-
-## 🎯 核心概念
-
-### 1. Gateway 协议
-
-WebSocket 协议帧格式:
-
-```typescript
-// 请求
-{
-  type: "req",
-  id: "unique-id",
-  method: "methodName",
-  params: { ... },
-  idempotencyKey?: "for-retry"
-}
-
-// 响应
-{
-  type: "res",
-  id: "same-id",
-  ok: true | false,
-  payload?: { ... },
-  error?: { message, code }
-}
-
-// 事件推送
-{
-  type: "event",
-  event: "eventName",
-  payload: { ... }
-}
-```
-
-### 2. Channel Plugin 接口
-
-```typescript
-interface ChannelPlugin {
-  id: string;
-  meta: ChannelMeta;
-  capabilities: ChannelCapabilities;
-  config: ChannelConfigAdapter;
-  outbound: ChannelOutboundAdapter;
-  gateway?: ChannelGatewayAdapter;
-  security?: ChannelSecurityAdapter;
-  messaging?: ChannelMessagingAdapter;
-  // ... 更多适配器
-}
-```
-
-### 3. Agent Tool 接口
-
-```typescript
-interface AgentTool {
-  name: string;
-  description: string;
-  parameters: TSchema;
-  execute: (params: {
-    args: Record<string, unknown>;
-    context: ToolContext;
-  }) => AsyncIterable<ToolResult> | Promise<ToolResult>;
-}
-```
-
-### 4. Plugin API
-
-```typescript
-interface OpenClawPluginApi {
-  registerChannel(options: { plugin: ChannelPlugin }): void;
-  registerTool(tool: AgentTool): void;
-  registerGatewayMethod(method: string, handler: Function): void;
-  registerHttpRoute(path: string, handler: Function): void;
-  registerCli(registerFn: Function, metadata: CliMetadata): void;
-  registerService(service: BackgroundService): void;
-  // ... 更多
-}
-```
-
----
-
-## 🔧 常用命令
+1. Create a plugin directory:
 
 ```bash
-# 开发
-pnpm install          # 安装依赖
-pnpm build            # 构建
-pnpm gateway:dev      # 开发模式启动 Gateway
-pnpm gateway:watch    # 热重载模式
-
-# 测试
-pnpm test             # 运行测试
-pnpm test:coverage    # 覆盖率测试
-pnpm test:e2e         # E2E 测试
-
-# 代码规范
-pnpm lint             # 检查
-pnpm lint:fix         # 自动修复
-pnpm format           # 格式化
-
-# CLI 使用
-openclaw onboard                # 引导安装
-openclaw gateway                # 启动 Gateway
-openclaw agent --message "Hi"   # 发送消息给 Agent
-openclaw plugins list           # 列出插件
-openclaw plugins install <pkg>  # 安装插件
-
-# 调试
-DEBUG=openclaw:* pnpm gateway:dev    # 详细日志
-DEBUG=openclaw:gateway pnpm gateway:dev  # Gateway 日志
-DEBUG=openclaw:channels pnpm gateway:dev # 通道日志
+mkdir my-plugin && cd my-plugin
 ```
 
----
+2. Create `openclaw.plugin.json`:
 
-## 📁 目录结构
-
-```
-openclaw/
-├── src/                          # 核心源码
-│   ├── gateway/                  # Gateway 服务器
-│   ├── channels/                 # 通道框架
-│   ├── agents/                   # Agent 运行时
-│   ├── plugins/                  # 插件系统
-│   ├── cli/                      # CLI 实现
-│   ├── config/                   # 配置系统
-│   ├── sessions/                 # 会话管理
-│   └── ...                       # 其他模块
-│
-├── extensions/                   # 扩展插件
-│   ├── matrix/                   # Matrix 通道
-│   ├── msteams/                  # Microsoft Teams
-│   ├── voice-call/               # 语音通话
-│   └── ...                       # 更多插件
-│
-├── docs-internal/                # 本文档集
-│   ├── README.md                 # 本文件
-│   ├── 01-系统整体架构设计方案.md
-│   ├── 02-Gateway模块二次开发指导手册.md
-│   ├── 03-Channel插件开发指导手册.md
-│   ├── 04-Agent工具开发指导手册.md
-│   ├── 05-Plugin SDK开发指导手册.md
-│   └── 06-CLI扩展开发指导手册.md
-│
-├── docs/                         # 用户文档 (Mintlify)
-├── apps/                         # 客户端应用
-│   ├── macos/                    # macOS 应用
-│   ├── ios/                      # iOS 应用
-│   └── android/                  # Android 应用
-│
-├── test/                         # 测试辅助
-└── scripts/                      # 构建脚本
+```json
+{
+  "id": "my-plugin",
+  "configSchema": { "type": "object", "additionalProperties": false, "properties": {} }
+}
 ```
 
----
+3. Create `index.js` (or `index.ts`):
 
-## 🔗 参考资源
+```js
+export default function register(api) {
+  api.registerTool({
+    name: "say_hello",
+    label: "Say Hello",
+    description: "Greets the user.",
+    parameters: {
+      type: "object",
+      properties: { name: { type: "string" } },
+      required: ["name"]
+    },
+    async execute(_id, params) {
+      return { content: [{ type: "text", text: `Hello, ${params.name}!` }], details: {} };
+    }
+  });
+}
+```
 
-### 官方文档
+4. Install the plugin:
 
-- [OpenClaw Docs](https://docs.openclaw.ai) - 用户文档
-- [GitHub Repo](https://github.com/openclaw/openclaw) - 源码仓库
-- [Pi Agent Core](https://github.com/badlogic/pi-mono) - Agent 运行时
+```bash
+openclaw plugins install ./my-plugin
+```
 
-### 技术参考
+5. Enable in config:
 
-- [TypeBox](https://github.com/sinclairzx81/typebox) - JSON Schema 类型
-- [Commander.js](https://github.com/tj/commander.js) - CLI 框架
-- [@clack/prompts](https://github.com/natemoo-re/clack) - 交互提示
-- [Vitest](https://vitest.dev/) - 测试框架
+```bash
+openclaw config set plugins.entries.my-plugin.enabled true
+```
 
----
+The agent can now call `say_hello`.
 
-## 📝 贡献指南
+## How the source truth relates to this guide
 
-### 提交 Issue
+This guide is written against the OpenClaw source at `../clawdbot`.
 
-- 使用清晰的标题描述问题
-- 提供复现步骤
-- 包含环境信息（Node 版本、操作系统）
-- 附上相关日志
+- The vitest config in this repo uses path aliases so the examples resolve `openclaw/plugin-sdk` types from the local source.
+- In a real plugin project you would install `openclaw` from npm and import directly.
+- The example tests are intentionally self-contained — they test pure logic without requiring a running Gateway.
 
-### 提交 PR
+## New structure
 
-1. Fork 仓库
-2. 创建功能分支 (`git checkout -b feature/my-feature`)
-3. 提交更改 (`git commit -am 'Add feature'`)
-4. 推送到分支 (`git push origin feature/my-feature`)
-5. 创建 Pull Request
+guide-openclaw/
+├── README.md                    ← navigation hub + quick start
+├── 01-architecture.md           ← system layers, wire protocol, extension points
+├── 02-gateway.md                ← startup, RPC methods, events, custom RPCs
+├── 03-channel.md                ← ChannelPlugin interface, config schema
+├── 04-agent.md                  ← workspace files, multi-agent, tool factories
+├── 05-plugin.md                 ← full plugin API: tools, hooks, services, CLI
+├── 06-cli.md                    ← built-in commands + adding CLI extensions
+├── package.json / vitest.config.ts / tsconfig.json
+└── examples/
+    ├── hello-tool/              ← minimal agent tool (4 tests)
+    ├── gateway-client/          ← WS protocol helpers (14 tests)
+    ├── echo-channel/            ← channel plugin (12 tests)
+    └── full-plugin/             ← tool + hook + service + RPC (12 tests)
+Tests
+42 tests, all passing — run with npm install && npm test.
 
-### 代码规范
+Each example is self-contained: pure logic with no framework runtime dependency, tested via Vitest. The vitest.config.ts aliases openclaw/plugin-sdk to the local clawdbot source so type imports work without a global install.
 
-- 使用 TypeScript (ESM)
-- 遵循 Oxlint/Oxfmt 规范
-- 添加测试覆盖
-- 更新相关文档
+## Source reference
 
----
+Key paths in the OpenClaw source (`../clawdbot`):
 
-## 📜 许可证
-
-MIT License - 详见 [LICENSE](../LICENSE) 文件
-
----
-
-## 🙏 致谢
-
-感谢所有贡献者让 OpenClaw 变得更好！
-
-特别感谢：
-- [Mario Zechner](https://mariozechner.at/) - Pi Agent Core 作者
-- [所有贡献者](https://github.com/openclaw/openclaw/graphs/contributors)
-
----
-
-> **提示**: 本文档是内部开发文档，与面向用户的 [docs.openclaw.ai](https://docs.openclaw.ai) 互补。如需了解系统使用方法，请参考官方用户文档。
+```
+src/
+  gateway/          Gateway server, RPC methods, WebSocket protocol
+  channels/         Channel framework + built-in channel adapters
+  agents/           Agent runtime, tools, sessions
+  plugins/          Plugin loader, registry, lifecycle
+  plugin-sdk/       Public SDK exports (types + helpers)
+  cli/              CLI commands and program structure
+docs/
+  gateway/          Gateway configuration, protocol, security
+  channels/         Per-channel setup guides
+  concepts/         Architecture, agent runtime, sessions
+  plugins/          Plugin manifest reference, agent tools
+```

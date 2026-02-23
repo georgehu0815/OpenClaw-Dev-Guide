@@ -1,0 +1,16 @@
+{
+  "name": "@guide/hello-tool",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Minimal agent tool example for OpenClaw",
+  "main": "./index.js",
+  "openclaw": {
+    "extensions": ["./index.ts"]
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.2"
+  },
+  "devDependencies": {
+    "@sinclair/typebox": "^0.34.0"
+  }
+}
